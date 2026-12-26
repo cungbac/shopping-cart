@@ -1,0 +1,49 @@
+package v1handler
+
+import (
+	"log"
+	"net/http"
+
+	v1dto "example.com/shopping-cart/internal/dto/v1"
+	v1service "example.com/shopping-cart/internal/service/v1"
+	"example.com/shopping-cart/internal/utils"
+	"example.com/shopping-cart/internal/validation"
+	"github.com/gin-gonic/gin"
+)
+
+type AuthHandler struct {
+	service v1service.AuthService
+}
+
+func NewAuthHandler(service v1service.AuthService) *AuthHandler {
+	return &AuthHandler{
+		service: service,
+	}
+}
+
+func (ah *AuthHandler) Login(ctx *gin.Context) {
+	var input v1dto.LoginInput
+	if err := ctx.ShouldBindJSON(&input); err != nil {
+		utils.ResponseValidator(ctx, validation.HandleValidationErrors(err))
+		return
+	}
+
+	accessToken, expiresIn, err := ah.service.Login(ctx, input.Email, input.Password)
+	if err != nil {
+		utils.ResponseError(ctx, err)
+		return
+	}
+
+	log.Println("after generating accessToken")
+
+	response := v1dto.LoginResponse{
+		AccessToken: accessToken,
+		ExpiresIn:   expiresIn,
+	}
+
+	utils.ResponseSuccess(ctx, http.StatusOK, "Login successfully", response)
+}
+
+func (ah *AuthHandler) Logout(ctx *gin.Context) {
+	utils.ResponseSuccess(ctx, http.StatusOK, "Logout successfully")
+}
