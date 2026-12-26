@@ -63,4 +63,8 @@ sqlc:
 test-rate-limiter:
 	bombardier -n 20 -c 1 -H 'X-API-Key: 3d5d7cb8-ecc5-4453-9e1e-fc1cc6296afe' http://localhost:8080/api/v1/users/1
 
-.PHONY: importdb exportdb server migrate-create migrate-up migrate-down migrate-force migrate-goto install-sqlc
+# Github set up
+create-github-repo:
+	powershell -NoProfile -Command "$$project = (pwd).Path; git -C $$project init --object-format=sha1 -b main; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; $$format = git -C $$project rev-parse --show-object-format; if ($$LASTEXITCODE -ne 0 -or $$format -ne 'sha1') { Write-Error 'shopping-cart must use SHA-1; reinitialize its .git directory before continuing'; exit 1 }; $$remotes = git -C $$project remote; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; if ($$remotes -contains 'origin') { git -C $$project remote set-url origin 'https://github.com/cungbac/shopping-cart.git' } else { git -C $$project remote add origin 'https://github.com/cungbac/shopping-cart.git' }; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }"
+
+.PHONY: importdb exportdb server migrate-create migrate-up migrate-down migrate-force migrate-goto install-sqlc create-github-repo
