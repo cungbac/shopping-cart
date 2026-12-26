@@ -15,6 +15,7 @@ import (
 	"example.com/shopping-cart/internal/routes"
 	"example.com/shopping-cart/internal/validation"
 	"example.com/shopping-cart/pkg/auth"
+	"example.com/shopping-cart/pkg/cache"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
@@ -52,7 +53,8 @@ func NewApplication(cfg *config.Config) *Application {
 	}
 
 	redisClient := config.NewRedisClient()
-	tokenService := auth.NewJWTService()
+	redisService := cache.NewRedisCacheService(redisClient)
+	tokenService := auth.NewJWTService(redisService)
 
 	ctx := &ModuleContext{
 		DB:    db.DB,

@@ -27,7 +27,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 		return
 	}
 
-	accessToken, expiresIn, err := ah.service.Login(ctx, input.Email, input.Password)
+	accessToken, refreshToken, expiresIn, err := ah.service.Login(ctx, input.Email, input.Password)
 	if err != nil {
 		utils.ResponseError(ctx, err)
 		return
@@ -35,6 +35,7 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 
 	response := v1dto.LoginResponse{
 		AccessToken: accessToken,
+		RefreshToken: refreshToken,
 		ExpiresIn:   expiresIn,
 	}
 

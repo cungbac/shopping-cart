@@ -1,16 +1,20 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"time"
 
 	"example.com/shopping-cart/internal/db/sqlc"
 	"example.com/shopping-cart/internal/utils"
+	"example.com/shopping-cart/pkg/cache"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
 type JWTService struct {
+	cache *cache.RedisCacheService
 }
 
 type Claims struct {
@@ -23,17 +27,27 @@ type EncryptPayload struct {
 	Role     int32  `json:"role"`
 }
 
+type RefreshToken struct {
+	Token     string    `json:"token"`
+	UserUUID  string    `json:"user_uuid"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Revoked   bool      `json:"revoked"`
+}
+
 var (
 	jwtSecret     = []byte(utils.GetEnv("JWT_SECRET", "12345678901234567890123456789012"))
 	jwtEncryptKey = []byte(utils.GetEnv("JWT_ENCRYPT_KEY", "12345678901234567890123456789012"))
 )
 
 const (
-	AccessTokenTTL = 15 * time.Minute
+	AccessTokenTTL  = 15 * time.Minute
+	RefreshTokenTTL = 7 * 24 * time.Hour
 )
 
-func NewJWTService() TokenService {
-	return &JWTService{}
+func NewJWTService(redisCache *cache.RedisCacheService) TokenService {
+	return &JWTService{
+		cache: redisCache,
+	}
 }
 
 func (js *JWTService) GenerateAccessToken(user sqlc.User) (string, error) {
@@ -64,10 +78,6 @@ func (js *JWTService) GenerateAccessToken(user sqlc.User) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
 	return token.SignedString(jwtSecret)
-}
-
-func (js *JWTService) GenerateRefreshToken() {
-
 }
 
 func (js *JWTService) ParseToken(tokenString string) (*jwt.Token, jwt.MapClaims, error) {
@@ -109,4 +119,29 @@ func (js *JWTService) DecryptAccessTokenPayload(tokenString string) (*EncryptPay
 	}
 
 	return &payload, nil
+}
+
+// ----------- Refresh Token ------------------ //
+func (js *JWTService) GenerateRefreshToken(user sqlc.User) (RefreshToken, error) {
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return RefreshToken{}, err
+	}
+
+	tokenString := base64.URLEncoding.EncodeToString(tokenBytes)
+	
+	refreshToken := RefreshToken{
+		Token: tokenString,
+		UserUUID: user.UserUuid.String(),
+		ExpiresAt: time.Now().Add(RefreshTokenTTL),
+		Revoked: false,
+	}
+
+	return refreshToken, nil
+}
+
+func (js *JWTService) StoreRefreshToken(token RefreshToken) error {
+	cacheKey := "refresh_token:" + token.Token
+
+	return js.cache.Set(cacheKey, token, RefreshTokenTTL)
 }
