@@ -1,7 +1,6 @@
 package v1handler
 
 import (
-	"log"
 	"net/http"
 
 	v1dto "example.com/shopping-cart/internal/dto/v1"
@@ -33,8 +32,6 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 		utils.ResponseError(ctx, err)
 		return
 	}
-
-	log.Println("after generating accessToken")
 
 	response := v1dto.LoginResponse{
 		AccessToken: accessToken,

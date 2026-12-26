@@ -34,9 +34,6 @@ func (as *authService) Login(ctx *gin.Context, email, password string) (string, 
 		return "", 0, utils.NewError("Invalid email or password", utils.ErrCodeUnauthorized)
 	}
 
-	log.Println("auth service: before generating accessToken")
-	log.Printf("user: %v", user)
-
 	accessToken, err := as.tokenService.GenerateAccessToken(user)
 	if err != nil {
 		log.Printf("error: %v\n", err)

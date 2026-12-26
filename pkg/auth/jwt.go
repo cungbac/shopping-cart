@@ -24,7 +24,7 @@ type EncryptPayload struct {
 }
 
 var (
-	jwtSecret     = []byte(utils.GetEnv("JWT_SECRET", "Jwt-Secret-Cho-Khoa-Hoc-Lap-Trinh-Golang"))
+	jwtSecret     = []byte(utils.GetEnv("JWT_SECRET", "12345678901234567890123456789012"))
 	jwtEncryptKey = []byte(utils.GetEnv("JWT_ENCRYPT_KEY", "12345678901234567890123456789012"))
 )
 
@@ -68,4 +68,45 @@ func (js *JWTService) GenerateAccessToken(user sqlc.User) (string, error) {
 
 func (js *JWTService) GenerateRefreshToken() {
 
+}
+
+func (js *JWTService) ParseToken(tokenString string) (*jwt.Token, jwt.MapClaims, error) {
+	token, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
+		return jwtSecret, nil
+	})
+
+	if err != nil || !token.Valid {
+		return nil, nil, utils.NewError("Invalid token", utils.ErrCodeUnauthorized)
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, nil, utils.NewError("Invalid claims", utils.ErrCodeUnauthorized)
+	}
+
+	return token, claims, nil
+}
+
+func (js *JWTService) DecryptAccessTokenPayload(tokenString string) (*EncryptPayload, error) {
+	_, claims, err := js.ParseToken(tokenString)
+	if err != nil {
+		return nil, utils.NewError("Cannot parse token", utils.ErrCodeInternal)
+	}
+
+	encryptedData, ok := claims["data"].(string)
+	if !ok {
+		return nil, utils.NewError("Encoded data not found", utils.ErrCodeUnauthorized)
+	}
+
+	decryptedBytes, err := utils.DecryptAES(encryptedData, jwtEncryptKey)
+	if err != nil {
+		return nil, utils.WrapError("Cannot decode data", utils.ErrCodeInternal, err)
+	}
+
+	var payload EncryptPayload
+	if err := json.Unmarshal(decryptedBytes, &payload); err != nil {
+		return nil, utils.WrapError("Invalid data format", utils.ErrCodeInternal, err)
+	}
+
+	return &payload, nil
 }
