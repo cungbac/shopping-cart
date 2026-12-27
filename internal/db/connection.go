@@ -25,7 +25,7 @@ func InitDB() error {
 		return fmt.Errorf("error parsing DB config: %w", err)
 	}
 
-	sqlLogger := utils.NewLoggerWithPath("../../logs/sql.log", "info")
+	sqlLogger := utils.NewLoggerWithPath("sql.log", "info")
 
 	conf.ConnConfig.Tracer = &tracelog.TraceLog{
 		Logger: &pgx.PgxZerologTracer{

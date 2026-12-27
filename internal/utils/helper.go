@@ -3,6 +3,7 @@ package utils
 import (
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"example.com/shopping-cart/pkg/logger"
@@ -18,7 +19,7 @@ func GetEnv(key, defaultValue string) string {
 }
 
 func GetIntEnv(key string, defaultValue int) int {
-	value := os.Getenv(key); 
+	value := os.Getenv(key)
 	if value == "" {
 		return defaultValue
 	}
@@ -31,7 +32,14 @@ func GetIntEnv(key string, defaultValue int) int {
 	return intVal
 }
 
-func NewLoggerWithPath(path, level string) *zerolog.Logger {
+func NewLoggerWithPath(fileName, level string) *zerolog.Logger {
+	cwd, err := os.Getwd()
+	if err != nil {
+		log.Fatal("Unable to get working dir:", err)
+	}
+
+	path := filepath.Join(cwd, "internal/logs", fileName)
+
 	config := logger.LoggerConfig{
 		Level:      level,
 		Filename:   path,

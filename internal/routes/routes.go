@@ -18,9 +18,9 @@ type Route interface {
 }
 
 func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService cache.RedisCacheService, routes ...Route) {
-	httpLogger := utils.NewLoggerWithPath("../../logs/http.log", "info")
-	recoveryLogger := utils.NewLoggerWithPath("../../logs/recovery.log", "warning")
-	rateLimiterLogger := utils.NewLoggerWithPath("../../logs/ratelimiter.log", "warning")
+	httpLogger := utils.NewLoggerWithPath("http.log", "info")
+	recoveryLogger := utils.NewLoggerWithPath("recovery.log", "warning")
+	rateLimiterLogger := utils.NewLoggerWithPath("ratelimiter.log", "warning")
 
 	r.Use(gzip.Gzip(gzip.DefaultCompression))
 	r.Use(

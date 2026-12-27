@@ -17,7 +17,6 @@ import (
 	"example.com/shopping-cart/pkg/auth"
 	"example.com/shopping-cart/pkg/cache"
 	"github.com/gin-gonic/gin"
-	"github.com/joho/godotenv"
 )
 
 type Module interface {
@@ -38,8 +37,6 @@ func NewApplication(cfg *config.Config) *Application {
 	if err := validation.InitValidator(); err != nil {
 		log.Fatalf("Validator init failed: %v", err)
 	}
-
-	loadEnv()
 
 	// gin.SetMode(gin.DebugMode)
 	// r := gin.New()
@@ -116,11 +113,4 @@ func getModuleRoutes(modules []Module) []routes.Route {
 	}
 
 	return routeList
-}
-
-func loadEnv() {
-	err := godotenv.Load("../../.env")
-	if err != nil {
-		panic(err)
-	}
 }
