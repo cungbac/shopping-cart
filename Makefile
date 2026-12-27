@@ -13,11 +13,11 @@ exportdb:
 
 # Run server
 server:
-	cd cmd/api && go run .
+	go run ./cmd/api
 
 # Build app
 build:
-	go build -o bin/myapp ./cmd/api
+	go build -o bin/myapp.exe ./cmd/api
 
 start-container:
 	docker compose up -d

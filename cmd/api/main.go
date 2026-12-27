@@ -7,11 +7,13 @@ import (
 
 	"example.com/shopping-cart/internal/app"
 	"example.com/shopping-cart/internal/config"
+	"example.com/shopping-cart/internal/utils"
 	"github.com/joho/godotenv"
 )
 
 func main() {
 	loadEnv()
+	log.Println(utils.GetEnv("API_KEY", "Not found"))
 	cfg := config.NewConfig()
 
 	application := app.NewApplication(cfg)
@@ -23,6 +25,7 @@ func main() {
 
 func loadEnv() {
 	cwd, err := os.Getwd()
+	log.Println("cwd:", cwd)
 	if err != nil {
 		log.Fatal("Unable to get working dir:", err)
 	}
