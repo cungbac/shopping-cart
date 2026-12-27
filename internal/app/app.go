@@ -18,7 +18,6 @@ import (
 	"example.com/shopping-cart/pkg/cache"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	"github.com/redis/go-redis/v9"
 )
 
 type Module interface {
@@ -32,8 +31,7 @@ type Application struct {
 }
 
 type ModuleContext struct {
-	DB    sqlc.Querier
-	Redis *redis.Client
+	DB sqlc.Querier
 }
 
 func NewApplication(cfg *config.Config) *Application {
@@ -57,16 +55,15 @@ func NewApplication(cfg *config.Config) *Application {
 	tokenService := auth.NewJWTService(redisService)
 
 	ctx := &ModuleContext{
-		DB:    db.DB,
-		Redis: redisClient,
+		DB: db.DB,
 	}
 
 	modules := []Module{
-		NewUserModule(ctx),
-		NewAuthModule(ctx, tokenService),
+		NewUserModule(ctx, redisService),
+		NewAuthModule(ctx, tokenService, redisService),
 	}
 
-	routes.RegisterRoutes(r, tokenService, getModuleRoutes(modules)...)
+	routes.RegisterRoutes(r, tokenService, redisService, getModuleRoutes(modules)...)
 
 	return &Application{
 		config:  cfg,

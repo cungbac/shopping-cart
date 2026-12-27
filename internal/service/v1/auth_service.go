@@ -1,14 +1,18 @@
 package v1service
 
 import (
+	"strings"
+	"sync"
+	"time"
+
 	"example.com/shopping-cart/internal/repository"
 	"example.com/shopping-cart/internal/utils"
 	"example.com/shopping-cart/pkg/auth"
 	"example.com/shopping-cart/pkg/cache"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/time/rate"
 )
 
 type authService struct {
@@ -17,23 +21,90 @@ type authService struct {
 	cache        cache.RedisCacheService
 }
 
-func NewAuthService(repo repository.UserRepository, tokenService auth.TokenService, redisClient *redis.Client) AuthService {
+type LoginAttempt struct {
+	limiter  *rate.Limiter
+	lastSeen time.Time
+}
+
+var (
+	mu              sync.Mutex
+	clients         = make(map[string]*LoginAttempt)
+	LoginAttemptTTL = 5 * time.Minute
+	MaxLoginAttempt = 5
+)
+
+func NewAuthService(repo repository.UserRepository, tokenService auth.TokenService, cache cache.RedisCacheService) AuthService {
 	return &authService{
 		userRepo:     repo,
 		tokenService: tokenService,
-		cache:        cache.NewRedisCacheService(redisClient),
+		cache:        cache,
 	}
+}
+
+func (as *authService) getClientIP(ctx *gin.Context) string {
+	ip := ctx.ClientIP()
+
+	if ip == "" {
+		ip = ctx.Request.RemoteAddr
+	}
+
+	return ip
+}
+
+func (as *authService) getLoginAttempt(ip string) *rate.Limiter {
+	mu.Lock()
+	defer mu.Unlock()
+
+	client, exits := clients[ip]
+	if !exits {
+		limiter := rate.NewLimiter(rate.Limit(float32(MaxLoginAttempt)/float32(LoginAttemptTTL.Seconds())), MaxLoginAttempt)
+		newClient := &LoginAttempt{
+			limiter:  limiter,
+			lastSeen: time.Now(),
+		}
+
+		clients[ip] = newClient
+
+		return limiter
+	}
+
+	client.lastSeen = time.Now()
+	return client.limiter
+}
+
+func (as *authService) checkLoginAttempt(ip string) error {
+	limiter := as.getLoginAttempt(ip)
+	if !limiter.Allow() {
+		return utils.NewError("Too many login attempt. Please retry later", utils.ErrCodeTooManyRequests)
+	}
+
+	return nil
+}
+
+func (as *authService) cleanupClient(ip string) {
+	mu.Lock()
+	defer mu.Unlock()
+	delete(clients, ip)
 }
 
 func (as *authService) Login(ctx *gin.Context, email, password string) (string, string, int, error) {
 	context := ctx.Request.Context()
+	ip := as.getClientIP(ctx)
 
+	err := as.checkLoginAttempt(ip)
+	if err != nil {
+		return "", "", 0, err
+	}
+
+	email = utils.NormalizeString(email)
 	user, err := as.userRepo.GetByEmail(context, email)
 	if err != nil {
+		as.getLoginAttempt(ip)
 		return "", "", 0, utils.NewError("Invalid email or password", utils.ErrCodeUnauthorized)
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.UserPassword), []byte(password)); err != nil {
+		as.getLoginAttempt(ip)
 		return "", "", 0, utils.NewError("Invalid email or password", utils.ErrCodeUnauthorized)
 	}
 
@@ -51,10 +122,40 @@ func (as *authService) Login(ctx *gin.Context, email, password string) (string, 
 		return "", "", 0, utils.WrapError("Cannot store refresh token", utils.ErrCodeInternal, err)
 	}
 
+	as.cleanupClient(ip)
+
 	return accessToken, refreshToken.Token, int(auth.AccessTokenTTL.Seconds()), nil
 }
 
-func (as *authService) Logout(ctx *gin.Context) error {
+func (as *authService) Logout(ctx *gin.Context, refreshToken string) error {
+	authHeader := ctx.GetHeader("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		return utils.NewError("Authorization header missing or invalid", utils.ErrCodeUnauthorized)
+	}
+
+	accessToken := strings.TrimPrefix(authHeader, "Bearer ")
+	_, claims, err := as.tokenService.ParseToken(accessToken)
+	if err != nil {
+		return utils.NewError("Authorization header missing or invalid", utils.ErrCodeUnauthorized)
+	}
+
+	if jti, ok := claims["jti"].(string); ok {
+		expUnix, _ := claims["exp"].(float64)
+		exp := time.Unix(int64(expUnix), 0)
+		key := "blacklist:" + jti
+		ttl := time.Until(exp)
+		as.cache.Set(key, "revoked", ttl)
+	}
+
+	_, err = as.tokenService.ValidateRefreshToken(refreshToken)
+	if err != nil {
+		return utils.NewError("Refresh token is invalid or revoked", utils.ErrCodeInternal)
+	}
+
+	if err := as.tokenService.RevokeRefreshToken(refreshToken); err != nil {
+		return utils.WrapError("Cannot save refresh token", utils.ErrCodeInternal, err)
+	}
+
 	return nil
 }
 
