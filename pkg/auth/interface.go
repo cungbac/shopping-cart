@@ -11,4 +11,6 @@ type TokenService interface {
 	DecryptAccessTokenPayload(tokenString string) (*EncryptPayload, error)
 	GenerateRefreshToken(user sqlc.User) (RefreshToken, error)
 	StoreRefreshToken(token RefreshToken) error
+	ValidateRefreshToken(token string) (RefreshToken, error)
+	RevokeRefreshToken(token string) error
 }

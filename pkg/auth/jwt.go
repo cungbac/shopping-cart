@@ -40,7 +40,7 @@ var (
 )
 
 const (
-	AccessTokenTTL  = 15 * time.Minute
+	AccessTokenTTL  = 15 * time.Second
 	RefreshTokenTTL = 7 * 24 * time.Hour
 )
 
@@ -129,12 +129,12 @@ func (js *JWTService) GenerateRefreshToken(user sqlc.User) (RefreshToken, error)
 	}
 
 	tokenString := base64.URLEncoding.EncodeToString(tokenBytes)
-	
+
 	refreshToken := RefreshToken{
-		Token: tokenString,
-		UserUUID: user.UserUuid.String(),
+		Token:     tokenString,
+		UserUUID:  user.UserUuid.String(),
 		ExpiresAt: time.Now().Add(RefreshTokenTTL),
-		Revoked: false,
+		Revoked:   false,
 	}
 
 	return refreshToken, nil
@@ -144,4 +144,30 @@ func (js *JWTService) StoreRefreshToken(token RefreshToken) error {
 	cacheKey := "refresh_token:" + token.Token
 
 	return js.cache.Set(cacheKey, token, RefreshTokenTTL)
+}
+
+func (js *JWTService) ValidateRefreshToken(token string) (RefreshToken, error) {
+	cacheKey := "refresh_token:" + token
+
+	var refreshTokenCache RefreshToken
+	err := js.cache.Get(cacheKey, &refreshTokenCache)
+	if err != nil || refreshTokenCache.Revoked || refreshTokenCache.ExpiresAt.Before(time.Now()) {
+		return RefreshToken{}, utils.WrapError("Cannot get refresh token", utils.ErrCodeInternal, err)
+	}
+
+	return refreshTokenCache, nil
+}
+
+func (js *JWTService) RevokeRefreshToken(token string) error {
+	cacheKey := "refresh_token:" + token
+
+	var refreshTokenCache RefreshToken
+	err := js.cache.Get(cacheKey, &refreshTokenCache)
+	if err != nil {
+		return utils.WrapError("Cannot get refresh token", utils.ErrCodeInternal, err)
+	}
+
+	refreshTokenCache.Revoked = true
+
+	return js.cache.Set(cacheKey, refreshTokenCache, time.Until(refreshTokenCache.ExpiresAt))
 }

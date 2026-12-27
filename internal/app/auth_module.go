@@ -15,7 +15,7 @@ type AuthModule struct {
 
 func NewAuthModule(ctx *ModuleContext, tokenService auth.TokenService) *AuthModule {
 	userRepo := repository.NewSqlUserRepository(ctx.DB)
-	authService := v1service.NewAuthService(userRepo, tokenService)
+	authService := v1service.NewAuthService(userRepo, tokenService, ctx.Redis)
 	authHandler := v1handler.NewAuthHandler(authService)
 	authRoutes := v1routes.NewAuthRoutes(authHandler)
 
