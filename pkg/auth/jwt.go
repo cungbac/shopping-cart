@@ -14,7 +14,7 @@ import (
 )
 
 type JWTService struct {
-	cache *cache.RedisCacheService
+	cache cache.RedisCacheService
 }
 
 type Claims struct {
@@ -44,7 +44,7 @@ const (
 	RefreshTokenTTL = 7 * 24 * time.Hour
 )
 
-func NewJWTService(redisCache *cache.RedisCacheService) TokenService {
+func NewJWTService(redisCache cache.RedisCacheService) TokenService {
 	return &JWTService{
 		cache: redisCache,
 	}

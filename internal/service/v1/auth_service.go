@@ -14,7 +14,7 @@ import (
 type authService struct {
 	userRepo     repository.UserRepository
 	tokenService auth.TokenService
-	cache        *cache.RedisCacheService
+	cache        cache.RedisCacheService
 }
 
 func NewAuthService(repo repository.UserRepository, tokenService auth.TokenService, redisClient *redis.Client) AuthService {
