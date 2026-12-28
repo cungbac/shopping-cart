@@ -1,7 +1,14 @@
 include .env
 
 CONN_STRING = postgresql://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?sslmode=$(DB_SSLMODE)
+
 MIGRATION_DIRS = internal/db/migrations
+
+ENV_FILE=.env
+
+COMPOSE = docker-compose.yml
+
+API_CONTAINER_NAME = shopping-cart-api
 
 # Import database
 importdb:
@@ -70,5 +77,18 @@ test-rate-limiter:
 # Github set up
 create-github-repo:
 	powershell -NoProfile -Command "$$project = (pwd).Path; git -C $$project init --object-format=sha1 -b main; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; $$format = git -C $$project rev-parse --show-object-format; if ($$LASTEXITCODE -ne 0 -or $$format -ne 'sha1') { Write-Error 'shopping-cart must use SHA-1; reinitialize its .git directory before continuing'; exit 1 }; $$remotes = git -C $$project remote; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; if ($$remotes -contains 'origin') { git -C $$project remote set-url origin 'https://github.com/cungbac/shopping-cart.git' } else { git -C $$project remote add origin 'https://github.com/cungbac/shopping-cart.git' }; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }"
+
+prod:
+	docker compose -f $(COMPOSE) down
+	docker compose -f $(COMPOSE) --env-file $(ENV_FILE) up -d --build
+
+stop-prod:
+	docker compose -f $(COMPOSE) down
+
+logs-prod:
+	docker compose -f $(COMPOSE) logs -f --tail=100
+
+bash:
+	docker exec -it $(API_CONTAINER_NAME) /bin/sh
 
 .PHONY: importdb exportdb server migrate-create migrate-up migrate-down migrate-force migrate-goto install-sqlc create-github-repo

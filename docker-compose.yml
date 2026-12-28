@@ -11,7 +11,7 @@ services:
     ports:
       - "${DB_PORT}:5432"
     volumes:
-      - pgdata:/var/lib/postgres/data
+      - pgdata:/var/lib/postgresql/data
     networks:
       - app-networks
     healthcheck:
@@ -50,6 +50,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      - DB_PORT=5432
+      - DB_HOST=db
+      - REDIS_ADDR=redis:6379
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     volumes:

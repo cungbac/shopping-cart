@@ -7,13 +7,11 @@ import (
 
 	"example.com/shopping-cart/internal/app"
 	"example.com/shopping-cart/internal/config"
-	"example.com/shopping-cart/internal/utils"
 	"github.com/joho/godotenv"
 )
 
 func main() {
 	loadEnv()
-	log.Println(utils.GetEnv("API_KEY", "Not found"))
 	cfg := config.NewConfig()
 
 	application := app.NewApplication(cfg)

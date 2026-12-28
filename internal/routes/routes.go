@@ -37,7 +37,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	middleware.InitAuthMiddleware(authService, cacheService)
 	protected := v1api.Group("")
 	protected.Use(
-		middleware.AuthMiddleware(),
+		// middleware.AuthMiddleware(),
 	)
 
 	for _, route := range routes {
