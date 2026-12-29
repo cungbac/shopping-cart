@@ -30,6 +30,9 @@ func LoggerMiddleware(httpLoger *zerolog.Logger) gin.HandlerFunc {
 		contentType := ctx.GetHeader("Content-Type")
 		requestBody := make(map[string]any)
 		var formFiles []map[string]any
+		var sensitiveFields = []string{
+			"password", "pass", "new_password", "token",
+		}
 
 		if strings.HasPrefix(contentType, "multipart/form-data") {
 			err := ctx.Request.ParseMultipartForm(32 << 20)
@@ -131,7 +134,7 @@ func LoggerMiddleware(httpLoger *zerolog.Logger) gin.HandlerFunc {
 			Str("request_uri", ctx.Request.RequestURI).
 			Int64("content_length", ctx.Request.ContentLength).
 			Interface("header", ctx.Request.Header).
-			Interface("request_body", requestBody).
+			Interface("request_body", sensitiveRequestBody(requestBody, sensitiveFields)).
 			Interface("response_body", responseBodyParsed).
 			Interface("status_code", ctx.Writer.Status()).
 			Int64("duration_ms", duration.Milliseconds()).
@@ -148,4 +151,43 @@ func formatFileSize(size int64) string {
 	default:
 		return fmt.Sprintf("%d B", size)
 	}
+}
+
+func sensitiveRequestBody(data map[string]any, sensitiveKeys []string) map[string]any {
+	sensitized := make(map[string]any)
+
+	for key, val := range data {
+		lowerKey := strings.ToLower(key)
+		shouldMask := false
+
+		for _, s := range sensitiveKeys {
+			if lowerKey == s {
+				shouldMask = true
+				break
+			}
+		}
+
+		if shouldMask {
+			sensitized[key] = "*****"
+		} else {
+			switch v := val.(type) {
+			case map[string]any:
+				sensitized[key] = sensitiveRequestBody(v, sensitiveKeys)
+			case []any:
+				var sensitizedSlice []any
+				for _, item := range v {
+					if m, ok := item.(map[string]any); ok {
+						sensitizedSlice = append(sensitizedSlice, sensitiveRequestBody(m, sensitiveKeys))
+					} else {
+						sensitizedSlice = append(sensitizedSlice, item)
+					}
+				}
+				sensitized[key] = sensitizedSlice
+			default:
+				sensitized[key] = val
+			}
+		}
+	}
+
+	return sensitized
 }

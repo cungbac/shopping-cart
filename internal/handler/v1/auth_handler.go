@@ -85,7 +85,7 @@ func (ah *AuthHandler) RequestForgotPassword(ctx *gin.Context) {
 		return
 	}
 
-	_, err := ah.service.RequestForgotPassword(ctx, input.Email)
+	err := ah.service.RequestForgotPassword(ctx, input.Email)
 	if err != nil {
 		utils.ResponseError(ctx, err)
 		return

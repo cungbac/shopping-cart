@@ -16,11 +16,27 @@ type DatabaseConfig struct {
 }
 
 type Config struct {
-	ServerAddress string
-	DB            DatabaseConfig
+	ServerAddress      string
+	DB                 DatabaseConfig
+	MailProviderType       string
+	MailProviderConfig map[string]any
 }
 
 func NewConfig() *Config {
+	mailProviderConfig := make(map[string]any)
+
+	mailProviderType := utils.GetEnv("MAIL_PROVIDER_TYPE", "mailtrap")
+	if mailProviderType == "mailtrap" {
+		mailTrapConfig := map[string]any{
+			"mail_sender": utils.GetEnv("MAILTRAP_MAIL_SENDER", "admin@bactran.com"),
+			"name_sender": utils.GetEnv("MAILTRAP_NAME_SENDER", "Bac Tran"),
+			"mailtrap_url": utils.GetEnv("MAILTRAP_URL", "https://sandbox.api.mailtrap.io/api/send/5121445"),
+			"mailtrap_api_key": utils.GetEnv("MAILTRAP_API_KEY", "162ed8d25d7570cc0c11719b88215666"),
+		}
+
+		mailProviderConfig["mailtrap"] = mailTrapConfig
+	}
+
 	return &Config{
 		ServerAddress: fmt.Sprintf(":%s", utils.GetEnv("SERVER_PORT", "8080")),
 		DB: DatabaseConfig{
@@ -31,6 +47,8 @@ func NewConfig() *Config {
 			DBName:   utils.GetEnv("DB_NAME", "postgres"),
 			SSLMode:  utils.GetEnv("DB_SSLMODE", "disable"),
 		},
+		MailProviderType: mailProviderType,
+		MailProviderConfig: mailProviderConfig,
 	}
 }
 

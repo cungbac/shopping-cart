@@ -12,6 +12,7 @@ import (
 	"example.com/shopping-cart/pkg/auth"
 	"example.com/shopping-cart/pkg/cache"
 	"example.com/shopping-cart/pkg/logger"
+	"example.com/shopping-cart/pkg/mail"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
@@ -23,6 +24,7 @@ type authService struct {
 	userRepo     repository.UserRepository
 	tokenService auth.TokenService
 	cacheService cache.RedisCacheService
+	mailService  mail.EmailProviderService
 }
 
 type LoginAttempt struct {
@@ -37,11 +39,12 @@ var (
 	MaxLoginAttempt = 5
 )
 
-func NewAuthService(repo repository.UserRepository, tokenService auth.TokenService, cache cache.RedisCacheService) AuthService {
+func NewAuthService(repo repository.UserRepository, tokenService auth.TokenService, cacheService cache.RedisCacheService, mailService mail.EmailProviderService) AuthService {
 	return &authService{
 		userRepo:     repo,
 		tokenService: tokenService,
-		cacheService: cache,
+		cacheService: cacheService,
+		mailService:  mailService,
 	}
 }
 
@@ -202,40 +205,57 @@ func (as *authService) RefreshToken(ctx *gin.Context, token string) (string, str
 	return accessToken, refreshToken.Token, int(auth.AccessTokenTTL.Seconds()), nil
 }
 
-func (as *authService) RequestForgotPassword(ctx *gin.Context, email string) (string, error) {
+func (as *authService) RequestForgotPassword(ctx *gin.Context, email string) error {
 	context := ctx.Request.Context()
 
 	rateLimitKey := fmt.Sprintf("reset:ratelimit:%s", email)
 	if exists, err := as.cacheService.Exists(rateLimitKey); err == nil && exists {
-		return "", utils.NewError("Please wait before requesting another password reset", utils.ErrCodeTooManyRequests)
+		return utils.NewError("Please wait before requesting another password reset", utils.ErrCodeTooManyRequests)
 	}
 
 	email = utils.NormalizeString(email)
 	user, err := as.userRepo.GetByEmail(context, email)
 	if err != nil {
-		return "", utils.NewError("Email not found", utils.ErrCodeNotFound)
+		return utils.NewError("Email not found", utils.ErrCodeNotFound)
 	}
 
 	token, err := utils.GenerateRandomString(16)
 	if err != nil {
-		return "", utils.NewError("Failed to generate reset token", utils.ErrCodeInternal)
+		return utils.NewError("Failed to generate reset token", utils.ErrCodeInternal)
 	}
 
 	err = as.cacheService.Set("reset:"+token, user.UserUuid, 1*time.Hour)
 	if err != nil {
-		return "", utils.NewError("Failed to store reset token", utils.ErrCodeInternal)
+		return utils.NewError("Failed to store reset token", utils.ErrCodeInternal)
 	}
 
 	err = as.cacheService.Set(rateLimitKey, "1", 5*time.Minute)
 	if err != nil {
-		return "", utils.NewError("Failed to store rate limit reset password", utils.ErrCodeInternal)
+		return utils.NewError("Failed to store rate limit reset password", utils.ErrCodeInternal)
 	}
 
 	resetLink := fmt.Sprintf("http://abc.com/view-to-reset-password?token=%s", token)
 
 	logger.Log.Info().Msg(resetLink)
 
-	return "", nil
+	mailContent := &mail.Email{
+		To: []mail.Address{
+			{Email: email},
+		},
+		Subject: "Password Reset Request",
+		Text: fmt.Sprintf(
+			"Hi %s, \n\nYou requested to reset your password. Please click the link below to reset it:\n%s\n\nThe link will be expired in 1 hour.\n\nBest Regard\n",
+			user.UserEmail,
+			resetLink,
+		),
+	}
+
+	err = as.mailService.SendMail(context, mailContent)
+	if err != nil {
+		return utils.NewError("Failed to send password reset email", utils.ErrCodeInternal)
+	}
+
+	return nil
 }
 
 func (as *authService) ResetPassword(ctx *gin.Context, token, password string) error {

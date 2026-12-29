@@ -12,10 +12,12 @@ import (
 	"example.com/shopping-cart/internal/db"
 	"example.com/shopping-cart/internal/db/sqlc"
 	"example.com/shopping-cart/internal/routes"
+	"example.com/shopping-cart/internal/utils"
 	"example.com/shopping-cart/internal/validation"
 	"example.com/shopping-cart/pkg/auth"
 	"example.com/shopping-cart/pkg/cache"
 	"example.com/shopping-cart/pkg/logger"
+	"example.com/shopping-cart/pkg/mail"
 	"github.com/gin-gonic/gin"
 )
 
@@ -51,13 +53,24 @@ func NewApplication(cfg *config.Config) *Application {
 	redisService := cache.NewRedisCacheService(redisClient)
 	tokenService := auth.NewJWTService(redisService)
 
+	mailLogger := utils.NewLoggerWithPath("mail.log", "info")
+	factory, err := mail.NewProviderFactory(mail.ProviderMailtrap)
+	if err != nil {
+
+	}
+
+	mailService, err := mail.NewMailService(cfg, mailLogger, factory)
+	if err != nil {
+		mailLogger.Error().Err(err).Msg("Failed to initialize mail service")
+	}
+
 	ctx := &ModuleContext{
 		DB: db.DB,
 	}
 
 	modules := []Module{
 		NewUserModule(ctx, redisService),
-		NewAuthModule(ctx, tokenService, redisService),
+		NewAuthModule(ctx, tokenService, redisService, mailService),
 	}
 
 	routes.RegisterRoutes(r, tokenService, redisService, getModuleRoutes(modules)...)
