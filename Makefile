@@ -92,6 +92,9 @@ dev:
 	docker compose -f $(DEV_COMPOSE) down
 	docker compose -f $(DEV_COMPOSE) --env-file $(ENV_FILE) up --build
 
+# Stop all dev containers
+stop-dev:
+	docker compose -f $(DEV_COMPOSE) down
 
 # View logs dev containers
 logs-dev:

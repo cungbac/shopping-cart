@@ -60,7 +60,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile.prod
+      dockerfile: Dockerfile.api.prod
     container_name: shopping-cart-api
     restart: unless-stopped
     env_file:

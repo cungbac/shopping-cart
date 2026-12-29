@@ -1,8 +1,6 @@
 package main
 
 import (
-	"log"
-	"os"
 	"path/filepath"
 
 	"example.com/shopping-cart/internal/app"
@@ -13,7 +11,7 @@ import (
 )
 
 func main() {
-	rootDir := mustGetWorkingDir()
+	rootDir := utils.MustGetWorkingDir()
 
 	err := godotenv.Load(filepath.Join(rootDir, ".env"))
 
@@ -29,29 +27,20 @@ func main() {
 	})
 
 	if err != nil {
-		logger.Log.Warn().Msg("No .env file found")
+		logger.Log.Warn().Msg("No .env file found - API process")
 	} else {
-		logger.Log.Info().Msg(".env loaded successfully")
+		logger.Log.Info().Msg(".env loaded successfully - API process")
 	}
 
 	// Initialize configuration
 	cfg := config.NewConfig()
 
-	application := app.NewApplication(cfg)
+	application, err := app.NewApplication(cfg)
+	if err != nil {
+		logger.Log.Fatal().Err(err).Msg("Failed to initialize application")
+	}
 
 	if err := application.Run(); err != nil {
-		panic(err)
+		logger.Log.Fatal().Err(err).Msg("Application run failed")
 	}
-}
-
-func mustGetWorkingDir() string {
-	dir, err := os.Getwd()
-	if err != nil {
-		log.Fatal("Unable to get working dir:", err)
-	}
-	return dir
-}
-
-func loadEnv(path string) {
-
 }
