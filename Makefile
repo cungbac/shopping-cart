@@ -6,7 +6,9 @@ MIGRATION_DIRS = internal/db/migrations
 
 ENV_FILE=.env
 
-COMPOSE = docker-compose.yml
+NOAPP_COMPOSE = docker-compose.noapp.yml
+DEV_COMPOSE = docker-compose.dev.yml
+PROD_COMPOSE = docker-compose.prod.yml
 
 API_CONTAINER_NAME = shopping-cart-api
 
@@ -25,12 +27,6 @@ server:
 # Build app
 build:
 	go build -o bin/myapp.exe ./cmd/api
-
-start-container:
-	docker compose up -d
-
-remove-container:
-	docker compose down
 
 install-migrate:
 	scoop install migrate
@@ -78,16 +74,43 @@ test-rate-limiter:
 create-github-repo:
 	powershell -NoProfile -Command "$$project = (pwd).Path; git -C $$project init --object-format=sha1 -b main; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; $$format = git -C $$project rev-parse --show-object-format; if ($$LASTEXITCODE -ne 0 -or $$format -ne 'sha1') { Write-Error 'shopping-cart must use SHA-1; reinitialize its .git directory before continuing'; exit 1 }; $$remotes = git -C $$project remote; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }; if ($$remotes -contains 'origin') { git -C $$project remote set-url origin 'https://github.com/cungbac/shopping-cart.git' } else { git -C $$project remote add origin 'https://github.com/cungbac/shopping-cart.git' }; if ($$LASTEXITCODE -ne 0) { exit $$LASTEXITCODE }"
 
+# Build container for noapp
+noapp:
+	docker compose -f $(NOAPP_COMPOSE) down
+	docker compose -f $(NOAPP_COMPOSE) --env-file $(ENV_FILE) up -d --build
+
+# Stop all noapp containers
+stop-noapp:
+	docker compose -f $(NOAPP_COMPOSE) down
+
+# View logs noapp containers
+logs-noapp:
+	docker compose -f $(NOAPP_COMPOSE) logs -f --tail=100
+
+# Build container for dev
+dev:
+	docker compose -f $(DEV_COMPOSE) down
+	docker compose -f $(DEV_COMPOSE) --env-file $(ENV_FILE) up --build
+
+
+# View logs dev containers
+logs-noapp:
+	docker compose -f $(DEV_COMPOSE) logs -f --tail=100
+
+# Build container for production
 prod:
-	docker compose -f $(COMPOSE) down
-	docker compose -f $(COMPOSE) --env-file $(ENV_FILE) up -d --build
+	docker compose -f $(PROD_COMPOSE) down
+	docker compose -f $(PROD_COMPOSE) --env-file $(ENV_FILE) up -d --build
 
+# Stop all production containers
 stop-prod:
-	docker compose -f $(COMPOSE) down
+	docker compose -f $(PROD_COMPOSE) down
 
+# View logs production containers
 logs-prod:
-	docker compose -f $(COMPOSE) logs -f --tail=100
+	docker compose -f $(PROD_COMPOSE) logs -f --tail=100
 
+# Go to container
 bash:
 	docker exec -it $(API_CONTAINER_NAME) /bin/sh
 
