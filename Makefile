@@ -94,7 +94,7 @@ dev:
 
 
 # View logs dev containers
-logs-noapp:
+logs-dev:
 	docker compose -f $(DEV_COMPOSE) logs -f --tail=100
 
 # Build container for production

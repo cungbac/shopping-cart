@@ -34,9 +34,9 @@ func (ah *AuthHandler) Login(ctx *gin.Context) {
 	}
 
 	response := v1dto.LoginResponse{
-		AccessToken: accessToken,
+		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
-		ExpiresIn:   expiresIn,
+		ExpiresIn:    expiresIn,
 	}
 
 	utils.ResponseSuccess(ctx, http.StatusOK, "Login successfully", response)
@@ -70,10 +70,31 @@ func (ah *AuthHandler) RefreshToken(ctx *gin.Context) {
 	}
 
 	response := v1dto.LoginResponse{
-		AccessToken: accessToken,
+		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
-		ExpiresIn:   expiresIn,
+		ExpiresIn:    expiresIn,
 	}
 
 	utils.ResponseSuccess(ctx, http.StatusOK, "Refresh token generated successfully", response)
+}
+
+func (ah *AuthHandler) RequestForgotPassword(ctx *gin.Context) {
+	var input v1dto.RequestPasswordInput
+	if err := ctx.ShouldBindJSON(&input); err != nil {
+		utils.ResponseValidator(ctx, validation.HandleValidationErrors(err))
+		return
+	}
+
+	_, err := ah.service.RequestForgotPassword(ctx, input.Email)
+	if err != nil {
+		utils.ResponseError(ctx, err)
+		return
+	}
+
+	utils.ResponseSuccess(ctx, http.StatusOK, "Reset link sent to email")
+
+}
+
+func (ah *AuthHandler) ResetPassword(ctx *gin.Context) {
+
 }

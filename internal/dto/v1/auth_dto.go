@@ -14,3 +14,7 @@ type LoginResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	ExpiresIn    int    `json:"expires_in"`
 }
+
+type RequestPasswordInput struct {
+	Email string `json:"email" binding:"required,email,email_advanced"`
+}
