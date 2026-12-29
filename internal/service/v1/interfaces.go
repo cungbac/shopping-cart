@@ -21,4 +21,5 @@ type AuthService interface {
 	Logout(ctx *gin.Context, refreshToken string) error
 	RefreshToken(ctx *gin.Context, token string) (string, string, int, error)
 	RequestForgotPassword(ctx *gin.Context, email string) (string, error)
+	ResetPassword(ctx *gin.Context, token, password string) error
 }

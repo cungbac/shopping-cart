@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"example.com/shopping-cart/internal/db/sqlc"
 	"example.com/shopping-cart/internal/repository"
 	"example.com/shopping-cart/internal/utils"
 	"example.com/shopping-cart/pkg/auth"
@@ -13,6 +14,7 @@ import (
 	"example.com/shopping-cart/pkg/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/time/rate"
 )
@@ -209,7 +211,7 @@ func (as *authService) RequestForgotPassword(ctx *gin.Context, email string) (st
 	}
 
 	email = utils.NormalizeString(email)
-	_, err := as.userRepo.GetByEmail(context, email)
+	user, err := as.userRepo.GetByEmail(context, email)
 	if err != nil {
 		return "", utils.NewError("Email not found", utils.ErrCodeNotFound)
 	}
@@ -219,7 +221,7 @@ func (as *authService) RequestForgotPassword(ctx *gin.Context, email string) (st
 		return "", utils.NewError("Failed to generate reset token", utils.ErrCodeInternal)
 	}
 
-	err = as.cacheService.Set("reset:"+token, "1", 1*time.Hour)
+	err = as.cacheService.Set("reset:"+token, user.UserUuid, 1*time.Hour)
 	if err != nil {
 		return "", utils.NewError("Failed to store reset token", utils.ErrCodeInternal)
 	}
@@ -234,4 +236,45 @@ func (as *authService) RequestForgotPassword(ctx *gin.Context, email string) (st
 	logger.Log.Info().Msg(resetLink)
 
 	return "", nil
+}
+
+func (as *authService) ResetPassword(ctx *gin.Context, token, password string) error {
+	context := ctx.Request.Context()
+
+	var userUUIDStr string
+	err := as.cacheService.Get("reset:"+token, &userUUIDStr)
+	if err == redis.Nil || userUUIDStr == "" {
+		return utils.NewError("Invalid or expired token", utils.ErrCodeNotFound)
+	}
+
+	if err != nil {
+		return utils.NewError("Failed to get reset token", utils.ErrCodeInternal)
+	}
+
+	userUuid, err := uuid.Parse(userUUIDStr)
+	if err != nil {
+		return utils.WrapError("Invalid UUID", utils.ErrCodeBadRequest, err)
+	}
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return utils.WrapError("Failed to hash password", utils.ErrCodeInternal, err)
+	}
+
+	input := sqlc.UpdatePasswordParams{
+		UserPassword: string(hashedPassword),
+		UserUuid:     userUuid,
+	}
+
+	_, err = as.userRepo.UpdatePassword(context, input)
+	if err != nil {
+		return utils.NewError("Failed to update new password", utils.ErrCodeInternal)
+	}
+
+	err = as.cacheService.Clear("reset:" + token)
+	if err != nil {
+		return utils.NewError("Failed to clear cache", utils.ErrCodeInternal)
+	}
+
+	return nil
 }

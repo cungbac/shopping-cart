@@ -160,6 +160,15 @@ func (ur *SqlUserRepository) Update(ctx context.Context, input sqlc.UpdateUserPa
 	return user, nil
 }
 
+func (ur *SqlUserRepository) UpdatePassword(ctx context.Context, input sqlc.UpdatePasswordParams) (sqlc.User, error) {
+	user, err := ur.db.UpdatePassword(ctx, input)
+	if err != nil {
+		return sqlc.User{}, err
+	}
+
+	return user, nil
+}
+
 func (ur *SqlUserRepository) SoftDelete(ctx context.Context, uuid uuid.UUID) (sqlc.User, error) {
 	user, err := ur.db.SoftDeleteUser(ctx, uuid)
 	if err != nil {
