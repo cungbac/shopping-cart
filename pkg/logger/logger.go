@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/natefinch/lumberjack"
@@ -27,6 +27,12 @@ type contextKey string
 
 const TraceIdKey contextKey = "trace_id"
 
+var Log *zerolog.Logger
+
+func InitLogger(config LoggerConfig) {
+	Log = NewLogger(config)
+}
+
 func NewLogger(config LoggerConfig) *zerolog.Logger {
 	zerolog.TimeFieldFormat = time.RFC3339
 
@@ -38,7 +44,12 @@ func NewLogger(config LoggerConfig) *zerolog.Logger {
 	var writer io.Writer
 
 	if config.IsDev == "development" {
-		writer = PrettyJSONWriter{Writer: os.Stdout}
+		if strings.Contains(config.Filename, "app.log") {
+			writer = zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.RFC3339}
+		} else {
+			writer = PrettyJSONWriter{Writer: os.Stdout}
+		}
+
 	} else {
 		writer = &lumberjack.Logger{
 			Filename:   config.Filename,
@@ -50,8 +61,6 @@ func NewLogger(config LoggerConfig) *zerolog.Logger {
 	}
 
 	logger := zerolog.New(writer).Level(lvl).With().Timestamp().Logger()
-
-	log.Println("Write log to file")
 
 	return &logger
 }

@@ -3,12 +3,12 @@ package db
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"example.com/shopping-cart/internal/config"
 	"example.com/shopping-cart/internal/db/sqlc"
 	"example.com/shopping-cart/internal/utils"
+	"example.com/shopping-cart/pkg/logger"
 	"example.com/shopping-cart/pkg/pgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/tracelog"
@@ -55,7 +55,7 @@ func InitDB() error {
 		return fmt.Errorf("db ping error: %v", err)
 	}
 
-	log.Println("Connected to Postgres DB")
+	logger.Log.Info().Msg("Connected to Postgres DB")
 
 	return nil
 }

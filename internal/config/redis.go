@@ -2,10 +2,10 @@ package config
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"example.com/shopping-cart/internal/utils"
+	"example.com/shopping-cart/pkg/logger"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -42,10 +42,10 @@ func NewRedisClient() *redis.Client {
 	_, err := client.Ping(ctx).Result()
 
 	if err != nil {
-		log.Fatalf("Failed to connect Redis: %v", err)
+		logger.Log.Fatal().Err(err).Msg("Failed to connect Redis")
 	}
 
-	log.Println("Connected to Redis")
+	logger.Log.Info().Msg("Connected to Redis")
 
 	return client
 }

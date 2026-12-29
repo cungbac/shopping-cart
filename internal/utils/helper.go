@@ -50,7 +50,5 @@ func NewLoggerWithPath(fileName, level string) *zerolog.Logger {
 		IsDev:      GetEnv("APP_ENV", "development"),
 	}
 
-	log.Println(config)
-
 	return logger.NewLogger(config)
 }

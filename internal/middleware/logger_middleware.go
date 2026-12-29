@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/url"
 	"strings"
 	"time"
@@ -33,7 +32,6 @@ func LoggerMiddleware(httpLoger *zerolog.Logger) gin.HandlerFunc {
 		var formFiles []map[string]any
 
 		if strings.HasPrefix(contentType, "multipart/form-data") {
-			log.Printf("multipart/form-data")
 			err := ctx.Request.ParseMultipartForm(32 << 20)
 			if err == nil && ctx.Request.MultipartForm != nil {
 				for key, vals := range ctx.Request.MultipartForm.Value {
@@ -68,7 +66,6 @@ func LoggerMiddleware(httpLoger *zerolog.Logger) gin.HandlerFunc {
 			ctx.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 
 			if strings.HasPrefix(contentType, "application/json") {
-				log.Printf("application/json")
 				_ = json.Unmarshal(bodyBytes, &requestBody)
 			} else {
 				// application/x-www-form-urlencoded
