@@ -2,26 +2,30 @@ package rabbitmq
 
 import (
 	"context"
+	"encoding/json"
 
-	"example.com/shopping-cart/internal/utils"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/rs/zerolog"
 )
 
 type rabbitMQService struct {
 	connection *amqp.Connection
 	channel    *amqp.Channel
+	logger     *zerolog.Logger
 }
 
-func NewRabbitMQService(amqpURL string) (RabbitMQService, error) {
+func NewRabbitMQService(amqpURL string, logger *zerolog.Logger) (RabbitMQService, error) {
 	conn, err := amqp.Dial(amqpURL)
 	if err != nil {
-		return nil, utils.WrapError("Failed to connect to RabbitMQ", utils.ErrCodeInternal, err)
+		logger.Error().Err(err).Msg("failed to connect to RabbitMQ")
+		return nil, err
 	}
 
 	ch, err := conn.Channel()
 	if err != nil {
 		conn.Close()
-		return nil, utils.WrapError("Failed to open RabbitMQ channel", utils.ErrCodeInternal, err)
+		logger.Error().Err(err).Msg("failed to open RabbitMQ channel")
+		return nil, err
 	}
 
 	return &rabbitMQService{
@@ -30,21 +34,75 @@ func NewRabbitMQService(amqpURL string) (RabbitMQService, error) {
 	}, nil
 }
 
-func (rb *rabbitMQService) Publish(ctx context.Context, queue string, email any) {
+func (r *rabbitMQService) Publish(ctx context.Context, queue string, message any) error {
+	_, err := r.channel.QueueDeclare(queue, true, false, false, false, nil)
+	if err != nil {
+		r.logger.Error().Err(err).Msg("failed to declare queue")
+		return err
+	}
 
+	body, err := json.Marshal(message)
+	if err != nil {
+		r.logger.Error().Err(err).Msg("failed to parse message")
+		return err
+	}
+
+	err = r.channel.PublishWithContext(ctx, "", queue, false, false, amqp.Publishing{
+		ContentType: "text/plain",
+		Body:        body,
+	})
+
+	if err != nil {
+		r.logger.Error().Err(err).Msg("failed to publish message")
+		return err
+	}
+
+	return nil
 }
 
-func (rb *rabbitMQService) Consume(ctx context.Context, queue string, handler func([]byte) error) {
+func (r *rabbitMQService) Consume(ctx context.Context, queue string, handler func([]byte) error) error {
+	_, err := r.channel.QueueDeclare(queue, true, false, false, false, nil)
+	if err != nil {
+		r.logger.Error().Err(err).Msg("failed to declare queue")
+		return err
+	}
 
+	msgs, err := r.channel.Consume(queue, "", false, false, false, false, nil)
+	if err != nil {
+		r.logger.Error().Err(err).Msg("failed to declare consume")
+		return err
+	}
+
+	go func() {
+		for {
+			select {
+			case msg, ok := <-msgs:
+				if !ok {
+					return
+				}
+				if err := handler(msg.Body); err != nil {
+					msg.Nack(false, false)
+				} else {
+					msg.Ack(false)
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	return nil
 }
 
-func (rb *rabbitMQService) Close() error {
-	if rb.channel != nil {
-		if err := rb.channel.Close(); err != nil {
+func (r *rabbitMQService) Close() error {
+	if r.channel != nil {
+		if err := r.channel.Close(); err != nil {
+			r.logger.Error().Err(err).Msg("failed to close RabbitMQ channel")
 			return err
 		}
 
-		if err := rb.connection.Close(); err != nil {
+		if err := r.connection.Close(); err != nil {
+			r.logger.Error().Err(err).Msg("failed to open RabbitMQ connection")
 			return err
 		}
 	}
